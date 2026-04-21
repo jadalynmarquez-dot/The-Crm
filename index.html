@@ -1,0 +1,405 @@
+import { useState, useMemo } from “react”;
+
+const OUTCOMES = [“Responded & Convo”, “Replied Only”, “No Reply”];
+const REPS = [“You”, “Partner”];
+
+const mockData = [
+{
+id: 1,
+name: “Marcus Johnson”,
+phone: “555-201-4455”,
+email: “marcus.j@gmail.com”,
+logs: [
+{ id: 101, rep: “You”, time: “2026-04-21T09:15”, message: “Hey Marcus, checking in on the deal we discussed last week”, outcome: “No Reply”, notes: “N/A” },
+{ id: 102, rep: “Partner”, time: “2026-04-21T14:30”, message: “Marcus just following up again, lmk when you’re free”, outcome: “Replied Only”, notes: “He said he’ll call back” },
+]
+},
+{
+id: 2,
+name: “Destiny Williams”,
+phone: “555-388-9921”,
+email: “dest.w@yahoo.com”,
+logs: [
+{ id: 201, rep: “You”, time: “2026-04-20T11:00”, message: “Hey Destiny! Wanted to follow up on your inquiry”, outcome: “Responded & Convo”, notes: “She’s interested, wants to come in Friday” },
+]
+},
+];
+
+function timeAgo(isoStr) {
+const diff = Date.now() - new Date(isoStr).getTime();
+const m = Math.floor(diff / 60000);
+if (m < 60) return `${m}m ago`;
+const h = Math.floor(m / 60);
+if (h < 24) return `${h}h ago`;
+return `${Math.floor(h / 24)}d ago`;
+}
+
+function formatTime(isoStr) {
+const d = new Date(isoStr);
+return d.toLocaleTimeString([], { hour: “2-digit”, minute: “2-digit” }) + “ · “ + d.toLocaleDateString([], { month: “short”, day: “numeric” });
+}
+
+const outcomeColor = {
+“Responded & Convo”: “#22c55e”,
+“Replied Only”: “#f59e0b”,
+“No Reply”: “#ef4444”,
+};
+
+const outcomeIcon = {
+“Responded & Convo”: “💬”,
+“Replied Only”: “↩️”,
+“No Reply”: “🔕”,
+};
+
+export default function CRM() {
+const [contacts, setContacts] = useState(mockData);
+const [search, setSearch] = useState(””);
+const [selected, setSelected] = useState(null);
+const [view, setView] = useState(“contacts”); // contacts | log | newcontact
+const [logForm, setLogForm] = useState({ rep: “You”, time: “”, message: “”, outcome: “”, notes: “” });
+const [newContact, setNewContact] = useState({ name: “”, phone: “”, email: “” });
+const [filterRep, setFilterRep] = useState(“All”);
+
+const filtered = useMemo(() => {
+const q = search.toLowerCase();
+return contacts.filter(c =>
+c.name.toLowerCase().includes(q) ||
+c.phone.includes(q) ||
+c.email.toLowerCase().includes(q) ||
+c.logs.some(l => l.notes.toLowerCase().includes(q) || l.message.toLowerCase().includes(q))
+);
+}, [contacts, search]);
+
+const allLogs = useMemo(() => {
+const logs = [];
+contacts.forEach(c => c.logs.forEach(l => logs.push({ …l, contactName: c.name, contactId: c.id })));
+logs.sort((a, b) => new Date(b.time) - new Date(a.time));
+return filterRep === “All” ? logs : logs.filter(l => l.rep === filterRep);
+}, [contacts, filterRep]);
+
+function addLog() {
+if (!logForm.outcome || !logForm.time || !logForm.message) return;
+const msg = logForm.message.trim();
+const notes = logForm.outcome === “No Reply” ? “N/A” : logForm.notes.trim() || “—”;
+const newLog = { id: Date.now(), rep: logForm.rep, time: logForm.time, message: msg, outcome: logForm.outcome, notes };
+setContacts(prev => prev.map(c => c.id === selected.id ? { …c, logs: […c.logs, newLog] } : c));
+setSelected(prev => ({ …prev, logs: […prev.logs, newLog] }));
+setLogForm({ rep: “You”, time: “”, message: “”, outcome: “”, notes: “” });
+setView(“contacts”);
+}
+
+function addContact() {
+if (!newContact.name) return;
+const c = { id: Date.now(), …newContact, logs: [] };
+setContacts(prev => […prev, c]);
+setNewContact({ name: “”, phone: “”, email: “” });
+setView(“contacts”);
+}
+
+const selectedContact = selected ? contacts.find(c => c.id === selected.id) : null;
+
+return (
+<div style={{ fontFamily: “‘DM Mono’, ‘Courier New’, monospace”, background: “#0a0a0f”, minHeight: “100vh”, color: “#e2e2f0” }}>
+<style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Space+Grotesk:wght@400;600;700&display=swap'); * { box-sizing: border-box; margin: 0; padding: 0; } ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: #111; } ::-webkit-scrollbar-thumb { background: #333; border-radius: 2px; } input, textarea, select { outline: none; } .btn { cursor: pointer; border: none; transition: all .15s; } .btn:hover { filter: brightness(1.15); } .card { background: #13131f; border: 1px solid #1e1e2e; border-radius: 12px; } .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500; } .input-field { background: #0d0d1a; border: 1px solid #2a2a3e; border-radius: 8px; color: #e2e2f0; padding: 10px 14px; width: 100%; font-family: inherit; font-size: 13px; transition: border .15s; } .input-field:focus { border-color: #6366f1; } .tab { padding: 8px 18px; border-radius: 8px; cursor: pointer; font-size: 12px; font-weight: 500; transition: all .15s; } .tab.active { background: #6366f1; color: white; } .tab:not(.active) { color: #666; } .tab:not(.active):hover { color: #aaa; background: #1a1a2e; } .log-row { padding: 14px; border-bottom: 1px solid #1a1a28; transition: background .1s; } .log-row:hover { background: #16162a; } .contact-row { padding: 14px 16px; border-bottom: 1px solid #16162a; cursor: pointer; transition: background .1s; display: flex; align-items: center; gap: 12px; } .contact-row:hover { background: #14142a; } .contact-row.active { background: #1a1a35; border-left: 3px solid #6366f1; } .avatar { width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; flex-shrink: 0; }`}</style>
+
+```
+  {/* Header */}
+  <div style={{ padding: "16px 24px", borderBottom: "1px solid #1a1a28", display: "flex", alignItems: "center", justifyContent: "space-between", background: "#0d0d1a" }}>
+    <div>
+      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 20, fontWeight: 700, color: "#a5b4fc", letterSpacing: "-0.5px" }}>OutreachLog</div>
+      <div style={{ fontSize: 10, color: "#444", marginTop: 2 }}>DM TRACKING · CRM</div>
+    </div>
+    <div style={{ display: "flex", gap: 8 }}>
+      <div className="tab active" style={{ background: "#6366f1" }}>
+        {contacts.reduce((a, c) => a + c.logs.length, 0)} logs
+      </div>
+      <button className="btn" onClick={() => { setView("newcontact"); setSelected(null); }}
+        style={{ background: "#6366f1", color: "white", padding: "8px 16px", borderRadius: 8, fontSize: 12, fontWeight: 600, letterSpacing: 0.3 }}>
+        + New Contact
+      </button>
+    </div>
+  </div>
+
+  <div style={{ display: "flex", height: "calc(100vh - 65px)" }}>
+
+    {/* Left sidebar */}
+    <div style={{ width: 280, borderRight: "1px solid #1a1a28", display: "flex", flexDirection: "column", flexShrink: 0 }}>
+      {/* Tabs */}
+      <div style={{ display: "flex", gap: 4, padding: "12px 12px 8px" }}>
+        {["contacts", "feed"].map(t => (
+          <div key={t} className={`tab ${view === t || (view === "log" && t === "contacts") ? "active" : ""}`}
+            style={view === t ? {} : {}} onClick={() => { setView(t); if (t === "feed") setSelected(null); }}>
+            {t === "contacts" ? "Contacts" : "All Logs"}
+          </div>
+        ))}
+      </div>
+
+      {/* Search */}
+      <div style={{ padding: "0 12px 10px" }}>
+        <input className="input-field" placeholder="Search name, phone, email, notes…" value={search}
+          onChange={e => setSearch(e.target.value)} style={{ fontSize: 12 }} />
+      </div>
+
+      {/* Contact list */}
+      <div style={{ overflowY: "auto", flex: 1 }}>
+        {filtered.map(c => {
+          const lastLog = [...c.logs].sort((a, b) => new Date(b.time) - new Date(a.time))[0];
+          const initials = c.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase();
+          const colors = ["#6366f1", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
+          const bg = colors[c.id % colors.length];
+          return (
+            <div key={c.id} className={`contact-row ${selectedContact?.id === c.id ? "active" : ""}`}
+              onClick={() => { setSelected(c); setView("contacts"); }}>
+              <div className="avatar" style={{ background: bg + "22", color: bg }}>{initials}</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 500, color: "#d0d0f0", fontFamily: "'Space Grotesk', sans-serif" }}>{c.name}</div>
+                <div style={{ fontSize: 11, color: "#555", marginTop: 2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {lastLog ? `${lastLog.rep} · ${timeAgo(lastLog.time)}` : "No logs yet"}
+                </div>
+              </div>
+              {lastLog && (
+                <div style={{ width: 8, height: 8, borderRadius: "50%", background: outcomeColor[lastLog.outcome], flexShrink: 0 }} />
+              )}
+            </div>
+          );
+        })}
+        {filtered.length === 0 && <div style={{ padding: 24, color: "#444", fontSize: 12, textAlign: "center" }}>No contacts found</div>}
+      </div>
+    </div>
+
+    {/* Main area */}
+    <div style={{ flex: 1, overflowY: "auto", padding: 24 }}>
+
+      {/* ALL LOGS FEED */}
+      {view === "feed" && (
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 20 }}>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700 }}>Activity Feed</div>
+            <div style={{ display: "flex", gap: 6 }}>
+              {["All", ...REPS].map(r => (
+                <div key={r} className={`tab ${filterRep === r ? "active" : ""}`} onClick={() => setFilterRep(r)}>{r}</div>
+              ))}
+            </div>
+          </div>
+          <div className="card" style={{ overflow: "hidden" }}>
+            {allLogs.map(l => (
+              <div key={l.id} className="log-row">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <span style={{ fontSize: 11, color: "#6366f1", fontWeight: 600 }}>{l.contactName}</span>
+                      <span style={{ color: "#333" }}>·</span>
+                      <span style={{ fontSize: 11, color: "#555" }}>{l.rep}</span>
+                      <span style={{ color: "#333" }}>·</span>
+                      <span style={{ fontSize: 10, color: "#444" }}>{formatTime(l.time)}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: "#9090b0", marginBottom: 6, fontStyle: "italic" }}>"{l.message}"</div>
+                    {l.notes !== "N/A" && l.notes !== "—" && (
+                      <div style={{ fontSize: 11, color: "#666" }}>📝 {l.notes}</div>
+                    )}
+                  </div>
+                  <div className="pill" style={{ background: outcomeColor[l.outcome] + "22", color: outcomeColor[l.outcome], flexShrink: 0 }}>
+                    {outcomeIcon[l.outcome]} {l.outcome}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {allLogs.length === 0 && <div style={{ padding: 40, textAlign: "center", color: "#444", fontSize: 12 }}>No logs yet</div>}
+          </div>
+        </div>
+      )}
+
+      {/* NEW CONTACT FORM */}
+      {view === "newcontact" && (
+        <div style={{ maxWidth: 480 }}>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700, marginBottom: 20 }}>Add Contact</div>
+          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 14 }}>
+            {["name", "phone", "email"].map(f => (
+              <div key={f}>
+                <div style={{ fontSize: 11, color: "#555", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>{f}</div>
+                <input className="input-field" placeholder={f === "name" ? "Full name" : f === "phone" ? "555-000-0000" : "email@example.com"}
+                  value={newContact[f]} onChange={e => setNewContact(p => ({ ...p, [f]: e.target.value }))} />
+              </div>
+            ))}
+            <div style={{ display: "flex", gap: 10, marginTop: 6 }}>
+              <button className="btn" onClick={addContact}
+                style={{ flex: 1, background: "#6366f1", color: "white", padding: "11px", borderRadius: 8, fontSize: 13, fontWeight: 600 }}>
+                Save Contact
+              </button>
+              <button className="btn" onClick={() => setView("contacts")}
+                style={{ background: "#1a1a28", color: "#666", padding: "11px 18px", borderRadius: 8, fontSize: 13 }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LOG FORM */}
+      {view === "log" && selectedContact && (
+        <div style={{ maxWidth: 520 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 20 }}>
+            <button className="btn" onClick={() => setView("contacts")}
+              style={{ background: "#1a1a28", color: "#666", padding: "6px 12px", borderRadius: 6, fontSize: 12 }}>← Back</button>
+            <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700 }}>Log Outreach · <span style={{ color: "#6366f1" }}>{selectedContact.name}</span></div>
+          </div>
+          <div className="card" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", gap: 12 }}>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, color: "#555", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Rep</div>
+                <select className="input-field" value={logForm.rep} onChange={e => setLogForm(p => ({ ...p, rep: e.target.value }))}>
+                  {REPS.map(r => <option key={r}>{r}</option>)}
+                </select>
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: 11, color: "#555", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Date & Time</div>
+                <input type="datetime-local" className="input-field" value={logForm.time}
+                  onChange={e => setLogForm(p => ({ ...p, time: e.target.value }))} />
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: "#555", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Message Sent</div>
+              <textarea className="input-field" rows={3} placeholder="Paste or type the DM you sent…"
+                value={logForm.message} onChange={e => setLogForm(p => ({ ...p, message: e.target.value }))}
+                style={{ resize: "vertical" }} />
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, color: "#555", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Outcome <span style={{ color: "#ef4444" }}>*</span></div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                {OUTCOMES.map(o => (
+                  <div key={o} onClick={() => setLogForm(p => ({ ...p, outcome: o, notes: o === "No Reply" ? "N/A" : p.notes }))}
+                    style={{
+                      padding: "8px 14px", borderRadius: 8, cursor: "pointer", fontSize: 12, fontWeight: 500,
+                      border: `1px solid ${logForm.outcome === o ? outcomeColor[o] : "#2a2a3e"}`,
+                      background: logForm.outcome === o ? outcomeColor[o] + "22" : "transparent",
+                      color: logForm.outcome === o ? outcomeColor[o] : "#555",
+                      transition: "all .15s"
+                    }}>
+                    {outcomeIcon[o]} {o}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {logForm.outcome && logForm.outcome !== "No Reply" && (
+              <div>
+                <div style={{ fontSize: 11, color: "#555", marginBottom: 6, textTransform: "uppercase", letterSpacing: 1 }}>Notes / Their Reply</div>
+                <textarea className="input-field" rows={3} placeholder="What did they say? Paste their reply or add notes…"
+                  value={logForm.notes} onChange={e => setLogForm(p => ({ ...p, notes: e.target.value }))}
+                  style={{ resize: "vertical" }} />
+              </div>
+            )}
+
+            {logForm.outcome === "No Reply" && (
+              <div style={{ padding: "10px 14px", background: "#ef444411", border: "1px solid #ef444433", borderRadius: 8, fontSize: 12, color: "#ef4444" }}>
+                🔕 Will be logged as N/A — no response
+              </div>
+            )}
+
+            <button className="btn" onClick={addLog}
+              disabled={!logForm.outcome || !logForm.time || !logForm.message}
+              style={{ background: (!logForm.outcome || !logForm.time || !logForm.message) ? "#1a1a28" : "#6366f1", color: (!logForm.outcome || !logForm.time || !logForm.message) ? "#333" : "white", padding: "12px", borderRadius: 8, fontSize: 13, fontWeight: 600, cursor: (!logForm.outcome || !logForm.time || !logForm.message) ? "not-allowed" : "pointer" }}>
+              Save Log
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* CONTACT DETAIL */}
+      {view === "contacts" && selectedContact && (
+        <div>
+          {/* Contact header */}
+          <div className="card" style={{ padding: 20, marginBottom: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+              <div className="avatar" style={{ width: 52, height: 52, fontSize: 20, background: "#6366f122", color: "#6366f1", borderRadius: 14 }}>
+                {selectedContact.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 18, fontWeight: 700 }}>{selectedContact.name}</div>
+                <div style={{ fontSize: 12, color: "#555", marginTop: 4, display: "flex", gap: 12 }}>
+                  {selectedContact.phone && <span>📞 {selectedContact.phone}</span>}
+                  {selectedContact.email && <span>✉️ {selectedContact.email}</span>}
+                </div>
+              </div>
+            </div>
+            <button className="btn" onClick={() => { setLogForm({ rep: "You", time: "", message: "", outcome: "", notes: "" }); setView("log"); }}
+              style={{ background: "#6366f1", color: "white", padding: "10px 18px", borderRadius: 8, fontSize: 12, fontWeight: 600, flexShrink: 0 }}>
+              + Log Outreach
+            </button>
+          </div>
+
+          {/* Stats row */}
+          {selectedContact.logs.length > 0 && (
+            <div style={{ display: "flex", gap: 12, marginBottom: 20 }}>
+              {Object.entries(
+                selectedContact.logs.reduce((acc, l) => { acc[l.outcome] = (acc[l.outcome] || 0) + 1; return acc; }, {})
+              ).map(([k, v]) => (
+                <div key={k} className="card" style={{ padding: "12px 18px", flex: 1, textAlign: "center" }}>
+                  <div style={{ fontSize: 22, fontWeight: 700, color: outcomeColor[k], fontFamily: "'Space Grotesk', sans-serif" }}>{v}</div>
+                  <div style={{ fontSize: 10, color: "#555", marginTop: 4 }}>{k}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Logs */}
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 13, fontWeight: 600, color: "#555", marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
+            Outreach History
+          </div>
+          <div className="card" style={{ overflow: "hidden" }}>
+            {[...selectedContact.logs].sort((a, b) => new Date(b.time) - new Date(a.time)).map((l, i) => (
+              <div key={l.id} className="log-row">
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8, flexWrap: "wrap" }}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: l.rep === "You" ? "#6366f1" : "#8b5cf6" }}>{l.rep}</span>
+                      <span style={{ color: "#333" }}>·</span>
+                      <span style={{ fontSize: 11, color: "#555" }}>{formatTime(l.time)}</span>
+                      <span style={{ color: "#333" }}>·</span>
+                      <span style={{ fontSize: 10, color: "#444" }}>{timeAgo(l.time)}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: "#8080a0", marginBottom: 8, fontStyle: "italic", padding: "8px 12px", background: "#0d0d1a", borderRadius: 8, borderLeft: "2px solid #2a2a3e" }}>
+                      "{l.message}"
+                    </div>
+                    {l.notes && l.notes !== "N/A" && l.notes !== "—" && (
+                      <div style={{ fontSize: 12, color: "#6070a0" }}>
+                        <span style={{ color: "#444" }}>Notes: </span>{l.notes}
+                      </div>
+                    )}
+                    {(l.notes === "N/A" || l.notes === "—") && (
+                      <div style={{ fontSize: 11, color: "#444" }}>No response logged</div>
+                    )}
+                  </div>
+                  <div className="pill" style={{ background: outcomeColor[l.outcome] + "18", color: outcomeColor[l.outcome], border: `1px solid ${outcomeColor[l.outcome]}33`, flexShrink: 0 }}>
+                    {outcomeIcon[l.outcome]} {l.outcome}
+                  </div>
+                </div>
+              </div>
+            ))}
+            {selectedContact.logs.length === 0 && (
+              <div style={{ padding: 40, textAlign: "center", color: "#444", fontSize: 12 }}>
+                No outreach logged yet.<br />
+                <span style={{ color: "#6366f1", cursor: "pointer" }} onClick={() => setView("log")}>Log your first contact →</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {view === "contacts" && !selectedContact && (
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "60%", gap: 12, color: "#333" }}>
+          <div style={{ fontSize: 48 }}>📋</div>
+          <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 16, fontWeight: 600, color: "#555" }}>Select a contact</div>
+          <div style={{ fontSize: 12, color: "#444" }}>or add a new one to get started</div>
+        </div>
+      )}
+    </div>
+  </div>
+</div>
+```
+
+);
+}
